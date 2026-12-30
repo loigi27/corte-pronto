@@ -22,12 +22,18 @@ function call(method, params) {
     send({id, method, params});
   });
 }
+const corteSessions = new Map();
+
 async function corteTool(name, args) {
+  const session = corteSessions.get(args.id);
+  if (session) args = {...args, sessao: session};
   const result = await call("tools/call", {name, arguments: args});
   if (result?.isError || !result?.structuredContent) {
     throw Error(result?.content?.[0]?.text || "O Corte Pronto não conseguiu concluir esta etapa.");
   }
-  return result.structuredContent;
+  const data = result.structuredContent;
+  if (data.id && data.sessao) corteSessions.set(data.id, data.sessao);
+  return data;
 }
 
 function openChatReview(review) {
@@ -67,7 +73,8 @@ window.addEventListener("message", event => {
     result = message.params?.structuredContent;
     if (result?.video && result?.thumbnail) {
       openChatReview(result);
-    } else info.textContent = message.params?.content?.[0]?.text || "Abra uma edição concluída para revisar.";
+    } else if (result?.novo_envio) info.hidden = true;
+    else info.textContent = message.params?.content?.[0]?.text || "Abra uma edição concluída para revisar.";
   }
 });
 call("ui/initialize", {

@@ -4,7 +4,8 @@ import hmac
 from http.server import ThreadingHTTPServer
 import json
 import os
-from threading import Thread
+from threading import Lock, Thread
+import time
 from urllib.parse import parse_qs, urlsplit
 
 # Set the actual deployed origin before loading the app resource and download URLs.
@@ -12,9 +13,91 @@ if os.environ.get("RENDER_EXTERNAL_URL"):
     os.environ.setdefault("CORTE_STUDIO_ORIGIN", os.environ["RENDER_EXTERNAL_URL"])
 
 from editor import run_queue
-from mcp_server import rpc_response
+from mcp_server import EXPORT, NAME, STATUS, rpc_response
 from remote_media import TOKEN, media_allowed
-from server import EDIT_OUTPUT, JOBS, OUTPUT_ROUTE, Handler
+from server import EDIT_OUTPUT, JOBS, LIMIT, OUTPUT_ROUTE, Handler
+
+
+PRIVATE_TOOLS = {EXPORT, STATUS, "enviar_parte", "status_envio"}
+LIMITER = Lock()
+SESSION_DURATION = 24 * 60 * 60
+
+
+def session_signature(identifier, expires):
+    key = hmac.digest(TOKEN.encode(), b"corte-pronto:upload-session:v1", "sha256")
+    return hmac.digest(key, f"{identifier}\n{expires}".encode(), "sha256").hex()
+
+
+def issue_session(identifier):
+    expires = int(time.time()) + SESSION_DURATION
+    return f"{expires}.{session_signature(identifier, expires)}"
+
+
+def session_allowed(identifier, session):
+    try:
+        until, supplied = session.split(".", 1)
+        expires = int(until)
+    except (ValueError, AttributeError):
+        return False
+    now = time.time()
+    return (isinstance(identifier, str) and supplied.isascii()
+            and now < expires <= now + SESSION_DURATION
+            and hmac.compare_digest(supplied, session_signature(identifier, expires)))
+
+
+def tool_result(request, result):
+    return {"jsonrpc": "2.0", "id": request.get("id"), "result": result}
+
+
+def tool_error(request, message):
+    return tool_result(request, {"isError": True, "content": [{"type": "text", "text": message}]})
+
+
+def open_session_request(request):
+    if not isinstance(request, dict):
+        return rpc_response(request)
+    method = request.get("method")
+    if method == "tools/list":
+        response = rpc_response(request)
+        if response and "result" in response:
+            for tool in response["result"]["tools"]:
+                schema = tool["inputSchema"]
+                if tool["name"] == NAME:
+                    schema.pop("properties", None)
+                if tool["name"] in PRIVATE_TOOLS:
+                    schema["properties"]["sessao"] = {"type": "string"}
+                    schema["required"].append("sessao")
+        return response
+    if method != "tools/call":
+        return rpc_response(request)
+    if request.get("jsonrpc") != "2.0" or "id" not in request:
+        return rpc_response(request)
+    params = request.get("params")
+    if not isinstance(params, dict) or not isinstance(params.get("arguments", {}), dict):
+        return tool_error(request, "Envio inválido.")
+    name, args = params.get("name"), params.get("arguments", {})
+    if name == NAME:
+        return tool_result(request, {
+            "content": [{"type": "text", "text": "Editor do Corte Pronto. Envie um vídeo neste painel."}],
+            "structuredContent": {"novo_envio": True},
+        })
+    if name in PRIVATE_TOOLS and not session_allowed(args.get("id"), args.get("sessao")):
+        return tool_error(request, "Este vídeo pertence a outra sessão ou a sessão expirou.")
+    if name == "iniciar_envio":
+        with LIMITER:
+            uploads = list(JOBS.glob("*/envio.json"))
+            reserved = sum(json.loads(path.read_text(encoding="utf-8"))["tamanho"] for path in uploads)
+            requested = args.get("tamanho")
+            if type(requested) is not int or requested <= 0 or requested > LIMIT:
+                return tool_error(request, "Escolha um vídeo de até 5 GB.")
+            if len(uploads) >= 12 or reserved + requested > LIMIT:
+                return tool_error(request, "O serviço de teste atingiu a capacidade de envio.")
+            response = rpc_response(request)
+            data = response.get("result", {}).get("structuredContent", {})
+            if "id" in data:
+                data["sessao"] = issue_session(data["id"])
+            return response
+    return rpc_response(request)
 
 
 class RemoteHandler(Handler):
@@ -24,10 +107,9 @@ class RemoteHandler(Handler):
     def do_GET(self):
         url = urlsplit(self.path)
         if url.path == "/healthz":
-            self.reply(200, {"ok": True, "mcp_configurado": len(TOKEN) >= 32})
+            self.reply(200, {"ok": True, "sessao_automatica": len(TOKEN) >= 32})
         elif url.path == "/mcp":
-            if self.authorized():
-                self.reply(405, {"erro": "Use POST para MCP."})
+            self.reply(405, {"erro": "Use POST para MCP."})
         elif OUTPUT_ROUTE.fullmatch(url.path) or EDIT_OUTPUT.fullmatch(url.path):
             if media_allowed(url.path, parse_qs(url.query)):
                 super().do_GET()
@@ -36,32 +118,20 @@ class RemoteHandler(Handler):
         else:
             self.reply(404, {"erro": "Endereço indisponível."})
 
-    def authorized(self):
-        if len(TOKEN) < 32 or not TOKEN.isascii():
-            self.reply(503, {"erro": "Configure a chave MCP no ambiente do servidor."})
-            return False
-        authorization = self.headers.get("Authorization", "")
-        if authorization.isascii() and hmac.compare_digest(authorization, f"Bearer {TOKEN}"):
-            return True
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Bearer realm="Corte Pronto"')
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-        return False
-
     def do_POST(self):
         self.close_connection = True
         if self.path != "/mcp":
             self.reply(404, {"erro": "Endereço indisponível."})
             return
-        if not self.authorized():
+        if len(TOKEN) < 32 or not TOKEN.isascii():
+            self.reply(503, {"erro": "O servidor de sessão ainda não está configurado."})
             return
         try:
             size = int(self.headers.get("Content-Length", 0))
             if not 0 < size <= 800000:
                 self.reply(413, {"erro": "Mensagem MCP fora do limite."})
                 return
-            result = rpc_response(json.loads(self.rfile.read(size)))
+            result = open_session_request(json.loads(self.rfile.read(size)))
         except (ValueError, UnicodeDecodeError):
             self.reply(400, {"jsonrpc": "2.0", "id": None,
                              "error": {"code": -32700, "message": "JSON inválido."}})
