@@ -1,0 +1,72 @@
+<section class="review" id="review" hidden>
+  <div class="editor-main">
+  <h2>Editor de vídeo</h2>
+  <div class="review-switch" role="group" aria-label="Material para revisar">
+    <button type="button" id="review-video" aria-pressed="true">Vídeo</button>
+    <button type="button" id="review-thumbnail" aria-pressed="false">Thumbnail</button>
+  </div>
+  <div class="review-stage" id="review-stage">
+    <video id="review-player" preload="metadata" playsinline></video>
+    <img id="review-image" alt="Thumbnail da edição" hidden>
+    <canvas id="review-canvas" aria-label="Área para desenhar no quadro" hidden></canvas>
+  </div>
+  <div id="review-transport">
+    <button type="button" id="review-play" aria-label="Reproduzir">▶</button>
+    <button type="button" id="review-prev" aria-label="Quadro anterior">‹</button>
+    <button type="button" id="review-next" aria-label="Próximo quadro">›</button>
+    <input id="review-scrub" type="range" min="0" max="0" step="any" value="0" aria-label="Posição do vídeo">
+    <output id="review-clock">0:00</output>
+  </div>
+  <div class="review-actions" role="group" aria-label="Ferramentas de revisão">
+    <button type="button" id="review-start">Marcar início</button>
+    <button type="button" id="review-end">Marcar fim</button>
+    <button type="button" id="review-draw" aria-pressed="false">Desenhar</button>
+    <button type="button" id="review-clear">Limpar marcações</button>
+  </div>
+  <p id="review-selection" role="status"></p>
+  <section id="manual-editor" hidden>
+    <div class="timeline-heading"><h3>Linha do tempo</h3><output id="timeline-duration"></output></div>
+    <div id="timeline-track" aria-label="Clipes na ordem de reprodução"></div>
+    <div class="timeline-actions">
+      <button id="timeline-preview" type="button">Prévia da montagem</button>
+      <button id="timeline-split" type="button">Dividir no cursor</button>
+      <button id="timeline-remove" type="button">Remover clipe</button>
+      <button id="timeline-left" type="button" aria-label="Mover clipe para a esquerda">←</button>
+      <button id="timeline-right" type="button" aria-label="Mover clipe para a direita">→</button>
+      <button id="timeline-undo" type="button">Desfazer</button>
+    </div>
+    <div class="trim-controls">
+      <label>Início no vídeo (s)<input id="timeline-start" type="number" min="0" step="0.033333"></label>
+      <label>Fim no vídeo (s)<input id="timeline-end" type="number" min="0" step="0.033333"></label>
+      <button id="timeline-trim" type="button">Aplicar ajuste</button>
+    </div>
+    <div class="export-fields">
+      <label>Título da versão<input id="timeline-title" maxlength="120" value="Minha edição"></label>
+      <label>Texto da thumbnail<input id="timeline-cover" maxlength="32" value="MINHA EDIÇÃO"></label>
+      <button id="timeline-thumbnail" type="button">Usar quadro na capa</button>
+      <label class="transition-option"><input id="timeline-transition" type="checkbox"> Transições suaves</label>
+    </div>
+    <div class="timeline-actions">
+      <button id="timeline-export" type="button">Exportar nova versão</button>
+      <a id="timeline-download" hidden>Baixar MP4</a>
+      <a id="timeline-cover-download" hidden>Baixar thumbnail</a>
+    </div>
+    <p id="timeline-status" role="status"></p>
+  </section>
+  </div>
+  <aside class="editor-assistant" aria-label="Assistente Corte Pronto">
+  <h2>Assistente Corte Pronto</h2>
+  <p class="muted">Marque um quadro ou trecho e descreva o que quer mudar.</p>
+  <label for="review-note">O que você quer mudar?</label>
+  <textarea id="review-note" maxlength="1200" rows="3" placeholder="Ex.: corte essa pausa ou mova o texto para cá"></textarea>
+  <button type="button" id="review-send">Enviar pedido</button>
+  <button type="button" id="review-narrate">Pedir narração do Sound</button>
+  <p id="review-feedback" role="status"></p>
+  <div id="review-chat-handoff" hidden>
+    <label for="review-chat-message">Mensagem para o chat</label>
+    <textarea id="review-chat-message" readonly rows="4"></textarea>
+    <button type="button" id="review-chat-copy">Copiar mensagem</button>
+    <a id="review-chat-link" hidden>Abrir conversa no Codex</a>
+  </div>
+  </aside>
+</section>

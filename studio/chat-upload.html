@@ -1,0 +1,14 @@
+<section class="panel" id="chat-upload">
+  <form id="chat-upload-form">
+    <label for="chat-file">Novo vídeo</label>
+    <input id="chat-file" type="file" accept="video/*,.mkv,.webm,.mov,.mp4" required>
+    <button id="chat-upload-send" disabled>Enviar e editar</button>
+  </form>
+  <progress id="chat-upload-progress" aria-label="Progresso do envio" max="1" value="0" hidden></progress>
+  <p id="chat-upload-status" role="status"></p>
+  <div class="timeline-actions" id="chat-downloads" hidden>
+    <a id="chat-download-video">Baixar vídeo</a>
+    <a id="chat-download-thumbnail">Baixar thumbnail</a>
+    <a id="chat-download-title">Baixar título</a>
+  </div>
+</section>

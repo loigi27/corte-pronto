@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: corte-pronto-mcp
+    runtime: docker
+    plan: free
+    region: oregon
+    healthCheckPath: /healthz
+    envVars:
+      - key: CORTE_MCP_TOKEN
+        generateValue: true

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corte Pronto · Estúdio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/review.js" defer></script>
+  <script src="/timeline.js" defer></script>
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="mark" aria-hidden="true">▶</span>
+      <div><p class="app">Corte Pronto</p><p class="muted">Estúdio privado</p></div>
+    </header>
+    <section class="panel">
+      <h1>Envie seu vídeo</h1>
+      <p class="intro">Envie um vídeo de até 5 GB. A edição começa assim que o envio terminar.</p>
+      <form id="upload">
+        <label for="video">Arquivo de vídeo</label>
+        <input type="file" id="video" accept="video/*,.mkv,.webm,.mov,.mp4" required>
+        <button id="send">Enviar vídeo</button>
+      </form>
+      <progress id="progress" aria-label="Andamento do envio" max="1" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="ready" hidden>
+        <p id="edit-status" role="status"></p>
+        <div id="outputs" hidden><h2>Arquivos da edição</h2><ul id="links"></ul></div>
+      </section>
+      <!-- review-panel -->
+    </section>
+  </main>
+</body>
+</html>

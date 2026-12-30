@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!studio/
+!studio/**
+!skills/
+!skills/editar-video/
+!skills/editar-video/scripts/
+!skills/editar-video/scripts/**
+**/__pycache__
