@@ -26,6 +26,8 @@ if parsed.scheme != "https" or not parsed.netloc or parsed.path or parsed.query 
 URI = "ui://corte-pronto/revisao.html"
 NAME = "abrir_revisao"
 MIME = "text/html;profile=mcp-app"
+PROTOCOLS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+SERVER_INFO = {"name": "corte-pronto-revisao", "version": "0.8.2"}
 ID_PATTERN = r"^[0-9a-f]{32}$"
 ID_SCHEMA = {"type": "string", "pattern": ID_PATTERN}
 STUDIO_API = f"http://127.0.0.1:{int(os.environ.get('CORTE_STUDIO_PORT', '3000'))}"
@@ -138,10 +140,15 @@ def upload_tool(name, arguments):
 
 
 def dispatch(method, params):
-    if method == "initialize":
-        return {"protocolVersion": params["protocolVersion"],
+    if method == "server/discover":
+        return {"supportedVersions": list(PROTOCOLS),
                 "capabilities": {"tools": {}, "resources": {}},
-                "serverInfo": {"name": "corte-pronto-revisao", "version": "0.5.0"}}
+                "serverInfo": SERVER_INFO}
+    if method == "initialize":
+        requested = params.get("protocolVersion")
+        return {"protocolVersion": requested if requested in PROTOCOLS else PROTOCOLS[0],
+                "capabilities": {"tools": {}, "resources": {}},
+                "serverInfo": SERVER_INFO}
     if method == "ping":
         return {}
     if method == "tools/list":
